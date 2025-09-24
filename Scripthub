@@ -1,0 +1,193 @@
+-- Simple SH - Script Hub GUI (LocalScript in StarterGui)
+
+-- Services
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+
+-- GUI Setup
+local ScreenGui = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
+ScreenGui.Name = "SimpleSH"
+
+local Frame = Instance.new("Frame")
+Frame.Parent = ScreenGui
+Frame.Size = UDim2.new(0, 250, 0, 340)
+Frame.Position = UDim2.new(0.3, 0, 0.3, 0)
+Frame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+Frame.Active = true
+Frame.Draggable = true
+
+-- Title bar
+local TitleBar = Instance.new("Frame", Frame)
+TitleBar.Size = UDim2.new(1, 0, 0, 30)
+TitleBar.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+
+local title = Instance.new("TextLabel", TitleBar)
+title.Size = UDim2.new(1, -30, 1, 0)
+title.BackgroundTransparency = 1
+title.Text = "Simple SH"
+title.Font = Enum.Font.Arcade
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.TextScaled = true
+
+-- Close button
+local closeBtn = Instance.new("TextButton", TitleBar)
+closeBtn.Size = UDim2.new(0, 30, 1, 0)
+closeBtn.Position = UDim2.new(1, -30, 0, 0)
+closeBtn.BackgroundColor3 = Color3.fromRGB(60, 0, 0)
+closeBtn.Text = "X"
+closeBtn.Font = Enum.Font.Arcade
+closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeBtn.TextScaled = true
+
+-- Reopen button
+local reopenBtn = Instance.new("TextButton", ScreenGui)
+reopenBtn.Size = UDim2.new(0, 120, 0, 30)
+reopenBtn.Position = UDim2.new(0.5, -60, 0, 0)
+reopenBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+reopenBtn.Text = "Reopen Hub"
+reopenBtn.Font = Enum.Font.Arcade
+reopenBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+reopenBtn.TextScaled = true
+reopenBtn.Visible = false
+
+closeBtn.MouseButton1Click:Connect(function()
+	Frame.Visible = false
+	reopenBtn.Visible = true
+end)
+
+reopenBtn.MouseButton1Click:Connect(function()
+	Frame.Visible = true
+	reopenBtn.Visible = false
+end)
+
+-- Layout for content
+local Content = Instance.new("Frame", Frame)
+Content.Size = UDim2.new(1, 0, 1, -30)
+Content.Position = UDim2.new(0, 0, 0, 30)
+Content.BackgroundTransparency = 1
+
+local UIListLayout = Instance.new("UIListLayout", Content)
+UIListLayout.Padding = UDim.new(0, 5)
+UIListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+
+local function makeButton(name, text)
+	local btn = Instance.new("TextButton")
+	btn.Parent = Content
+	btn.Size = UDim2.new(1, -10, 0, 30)
+	btn.Position = UDim2.new(0, 5, 0, 0)
+	btn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	btn.Text = text
+	btn.Name = name
+	btn.Font = Enum.Font.Arcade
+	btn.TextScaled = true
+	return btn
+end
+
+local function makeToggle(name, text)
+	local btn = makeButton(name, text .. ": OFF")
+	local state = false
+	btn.MouseButton1Click:Connect(function()
+		state = not state
+		btn.Text = text .. ": " .. (state and "ON" or "OFF")
+	end)
+	return btn, function() return state end
+end
+
+-- Infinite Jump
+local infJumpBtn, infJumpState = makeToggle("InfJump", "Infinite Jump")
+UserInputService.JumpRequest:Connect(function()
+	if infJumpState() then
+		humanoid:ChangeState("Jumping")
+	end
+end)
+
+-- Speed
+local speedToggleBtn, speedState = makeToggle("Speed", "Speed")
+local speedSlider = Instance.new("TextBox", Content)
+speedSlider.Size = UDim2.new(1, -10, 0, 30)
+speedSlider.Position = UDim2.new(0, 5, 0, 0)
+speedSlider.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+speedSlider.TextColor3 = Color3.fromRGB(255, 255, 255)
+speedSlider.PlaceholderText = "Speed (1-100)"
+speedSlider.Text = ""
+speedSlider.Font = Enum.Font.Arcade
+speedSlider.TextScaled = true
+
+local resetBtn = makeButton("ResetSpeed", "Reset Speed (16)")
+
+RunService.Heartbeat:Connect(function()
+	if speedState() then
+		local val = tonumber(speedSlider.Text)
+		if val and val >= 1 and val <= 100 then
+			humanoid.WalkSpeed = val
+		end
+	end
+end)
+
+resetBtn.MouseButton1Click:Connect(function()
+	humanoid.WalkSpeed = 16
+end)
+
+-- Noclip
+local noclipBtn, noclipState = makeToggle("Noclip", "Noclip")
+RunService.Stepped:Connect(function()
+	if noclipState() then
+		for _, v in pairs(character:GetDescendants()) do
+			if v:IsA("BasePart") then
+				v.CanCollide = false
+			end
+		end
+	end
+end)
+
+-- ESP
+local espBtn, espState = makeToggle("ESP", "ESP")
+
+local function applyESP(plr)
+	if plr ~= player and plr.Character and not plr.Character:FindFirstChild("ESP") then
+		local highlight = Instance.new("Highlight")
+		highlight.Parent = plr.Character
+		highlight.Name = "ESP"
+		highlight.FillColor = Color3.fromRGB(200, 160, 255)
+		highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+	end
+end
+
+local function clearESP()
+	for _, plr in pairs(Players:GetPlayers()) do
+		if plr.Character and plr.Character:FindFirstChild("ESP") then
+			plr.Character.ESP:Destroy()
+		end
+	end
+end
+
+RunService.RenderStepped:Connect(function()
+	if espState() then
+		for _, plr in pairs(Players:GetPlayers()) do
+			applyESP(plr)
+		end
+	else
+		clearESP()
+	end
+end)
+
+Players.PlayerAdded:Connect(function(plr)
+	plr.CharacterAdded:Connect(function()
+		if espState() then
+			task.wait(1)
+			applyESP(plr)
+		end
+	end)
+end)
+
+-- Universe Viewer
+local universeBtn = makeButton("UniverseViewer", "Load Universe Viewer")
+universeBtn.MouseButton1Click:Connect(function()
+	loadstring(game:HttpGet("https://raw.githubusercontent.com/ltseverydayyou/uuuuuuu/main/Universe%20Viewer"))();
+end)
